@@ -1,5 +1,7 @@
 "use client";
 
+import { trackAction } from "@/lib/analytics";
+
 import { Check, Copy } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 
@@ -33,6 +35,7 @@ export function CopyCommand({ value }: { value: string }) {
         try {
           await navigator.clipboard.writeText(value);
           setStatus("copied");
+          trackAction("command_copied");
         } catch {
           setStatus("failed");
         }

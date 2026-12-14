@@ -1,5 +1,7 @@
 "use client";
 
+import { trackAction } from "@/lib/analytics";
+
 import { useState } from "react";
 import { AlertTriangle, CheckCircle2, Eraser, Search } from "lucide-react";
 
@@ -168,6 +170,7 @@ export function NodeInfoChecker() {
                 return;
               }
               setResult(classifyInfo(trimmed));
+              trackAction("node_info_analyzed");
             }}
             type="button"
           >
