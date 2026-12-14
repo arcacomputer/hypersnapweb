@@ -33,12 +33,22 @@ test("provider and transport failures remain failures", async () => {
     assert.equal(value.market, undefined);
   }
 });
-test("market requests retain an eight-second abort signal", async () => {
-  let calls = 0;
-  const module = await load(async (url, options) => {
-    calls++; assert.equal(url, snap.SNAP.dexscreenerApiUrl); assert.ok(options.signal);
-    return Response.json({ pairs: [{ priceUsd: ".1" }] });
+test("market requests get a fresh eight-second timeout on a rate-limit retry", async () => {
+  const signals = [];
+  const module = await loadTs("src/lib/snap-market.ts", {
+    modules: { "@/lib/snap": snap },
+    globals: {
+      AbortSignal: { timeout: (ms) => ({ ms }) },
+      setTimeout: (resolve) => resolve(),
+      fetch: async (url, options) => {
+        assert.equal(url, snap.SNAP.dexscreenerApiUrl);
+        signals.push(options.signal);
+        if (signals.length === 1) return new Response("slow down", { status: 429 });
+        return Response.json({ pairs: [{ priceUsd: ".1" }] });
+      },
+    },
   });
   assert.equal((await module.getSnapMarketData()).ok, true);
-  assert.equal(calls, 1);
+  assert.deepEqual(signals.map((signal) => signal.ms), [8_000, 8_000]);
+  assert.notEqual(signals[0], signals[1]);
 });

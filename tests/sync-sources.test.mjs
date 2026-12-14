@@ -1,6 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { mkdtemp, readFile, readdir, rm, writeFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
 import path from "node:path";
 import { createGithubClient, listPublicRepos, getRepoTree, buildRepoSnapshot, atomicWriteSnapshot, validateSnapshot } from "../scripts/sync-sources.mjs";
 
@@ -99,7 +100,7 @@ test("failed document retrieval propagates instead of publishing blank docs", as
 test("snapshot validation preserves existing rendered routes; atomic failure preserves accepted JSON", async () => {
   const previous = { repos: [{ name: "hypersnap-docs-web", docsLinks: [{ slug: "existing", contentHtml: "accepted" }] }] };
   assert.throws(() => validateSnapshot({ organization: { publicRepoCount: 1 }, repos: [{ name: "hypersnap-docs-web", docsLinks: [] }] }, previous), /Previously rendered doc missing/);
-  const dir = await mkdtemp(path.join(process.env.TMPDIR, "sync-tests-"));
+  const dir = await mkdtemp(path.join(tmpdir(), "sync-tests-"));
   try {
     const file = path.join(dir, "snapshot.json");
     await writeFile(file, "accepted\n");

@@ -1,6 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { mkdtemp, readFile, readdir, rm, stat, writeFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
 import path from "node:path";
 import { writeSnapshotIfChanged } from "../scripts/sync-sources.mjs";
 
@@ -17,7 +18,7 @@ function snapshot() {
 }
 
 async function withSnapshot(run) {
-  const dir = await mkdtemp(path.join(process.env.TMPDIR, "sync-noop-"));
+  const dir = await mkdtemp(path.join(tmpdir(), "sync-noop-"));
   const file = path.join(dir, "snapshot.json");
   const previous = snapshot();
   // Deliberately different formatting: a no-op must preserve the exact bytes.
