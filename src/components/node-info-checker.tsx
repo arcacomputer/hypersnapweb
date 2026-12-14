@@ -1,8 +1,9 @@
 "use client";
 
+import { trackAction } from "@/lib/analytics";
+
 import { useState } from "react";
 import { AlertTriangle, CheckCircle2, Eraser, Search } from "lucide-react";
-import posthog from "posthog-js";
 
 type Tone = "good" | "warn" | "bad" | "idle";
 
@@ -168,13 +169,8 @@ export function NodeInfoChecker() {
                 });
                 return;
               }
-              if (
-                process.env.NEXT_PUBLIC_POSTHOG_PROJECT_TOKEN &&
-                process.env.NEXT_PUBLIC_POSTHOG_HOST
-              ) {
-                posthog.capture("node_info_analyzed");
-              }
               setResult(classifyInfo(trimmed));
+              trackAction("node_info_analyzed");
             }}
             type="button"
           >

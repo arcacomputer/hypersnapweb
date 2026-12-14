@@ -1,4 +1,4 @@
-import { SNAP, correctedSnapFdv } from "@/lib/snap";
+import { SNAP } from "@/lib/snap";
 
 export const SNAP_MARKET_REVALIDATE = 30;
 
@@ -49,6 +49,7 @@ export type SnapMarketResponse = {
   sourceUrl?: string;
   updatedAt?: string;
   error?: string;
+  attribution?: { provider: "Dexscreener"; scope: "External Ethereum listing"; protocolAdoption: "unverified"; supply: "unverified" };
   market?: {
     priceUsd: number | null;
     priceNative: number | null;
@@ -71,15 +72,26 @@ function numberOrNull(value: unknown) {
   return Number.isFinite(number) ? number : null;
 }
 
-export async function getSnapMarketData(): Promise<SnapMarketResponse> {
-  try {
-    const response = await fetch(SNAP.dexscreenerApiUrl, {
+async function fetchDexscreener(): Promise<Response> {
+  const request = () =>
+    fetch(SNAP.dexscreenerApiUrl, {
       headers: {
         accept: "application/json",
-        "user-agent": "hypersnap.org market data checker",
       },
-      next: { revalidate: SNAP_MARKET_REVALIDATE },
+      signal: AbortSignal.timeout(8_000),
     });
+
+  let response = await request();
+  if (response.status === 429) {
+    await new Promise((resolve) => setTimeout(resolve, 400));
+    response = await request();
+  }
+  return response;
+}
+
+export async function getSnapMarketData(): Promise<SnapMarketResponse> {
+  try {
+    const response = await fetchDexscreener();
 
     if (!response.ok) {
       throw new Error(`Dexscreener returned ${response.status}`);
@@ -93,17 +105,17 @@ export async function getSnapMarketData(): Promise<SnapMarketResponse> {
     }
 
     const priceUsd = numberOrNull(pair.priceUsd);
-    const correctedFdv = priceUsd === null ? null : correctedSnapFdv(priceUsd);
+    if (priceUsd === null || priceUsd <= 0) throw new Error("Dexscreener response did not include a valid positive price");
+    // Preserve the response shape; never derive a valuation from unverified supply.
+    const correctedFdv: number | null = null;
     const dexscreenerFdv = numberOrNull(pair.fdv);
-    const fdvMultiple =
-      correctedFdv !== null && dexscreenerFdv !== null && dexscreenerFdv > 0
-        ? correctedFdv / dexscreenerFdv
-        : null;
+    const fdvMultiple = null;
     const h24Txns = pair.txns?.h24;
 
     return {
       ok: true,
-      sourceUrl: pair.url ?? SNAP.dexscreenerUrl,
+      sourceUrl: SNAP.dexscreenerUrl,
+      attribution: { provider: "Dexscreener", scope: "External Ethereum listing", protocolAdoption: "unverified", supply: "unverified" },
       updatedAt: new Date().toISOString(),
       market: {
         priceUsd,
